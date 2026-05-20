@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Training Result</title>
+</head>
+<body>
+
+    <h1>Kết quả Train Model</h1>
+
+    {% if result %}
+
+        <p><strong>RMSE:</strong> {{ result.rmse }}</p>
+
+        <p><strong>R² Score:</strong> {{ result.r2_score }}</p>
+
+        <p><strong>Created:</strong> {{ result.created_at }}</p>
+
+    {% else %}
+
+        <p>Chưa có dữ liệu training.</p>
+
+    {% endif %}
+
+</body>
+</html>

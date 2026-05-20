@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎓 AI Dự đoán GPA</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f0f4f8;
+            color: #333;
+            padding: 24px;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 24px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .card h2 {
+            font-size: 1.1rem;
+            color: #2c3e50;
+            margin-bottom: 16px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 8px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: #555;
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        /* ── số ── */
+        .form-group input[type="number"] {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1.5px solid #ccc;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            background: #fff;
+        }
+
+        .form-group input[type="number"]:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+        }
+
+        /* ── select ── */
+        .form-group select {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1.5px solid #ccc;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            background: #fff;
+            cursor: pointer;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            padding-right: 30px;
+        }
+
+        .form-group select:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+        }
+
+        /* trạng thái invalid (chưa chọn / để trống) */
+        .form-group input.invalid,
+        .form-group select.invalid {
+            border-color: #e74c3c !important;
+            box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.12) !important;
+        }
+
+        .form-group small {
+            color: #888;
+            font-size: 0.75rem;
+            margin-top: 3px;
+            display: block;
+        }
+
+        /* ── nút submit ── */
+        button[type="submit"] {
+            margin-top: 18px;
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 28px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s, opacity 0.2s;
+        }
+
+        button[type="submit"]:hover:not(:disabled) {
+            background: #2980b9;
+        }
+
+        button[type="submit"]:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* thông báo thiếu trường */
+        #form-notice {
+            margin-top: 10px;
+            font-size: 0.88rem;
+            color: #e74c3c;
+            min-height: 20px;
+        }
+
+        /* kết quả dự đoán */
+        .result {
+            margin-top: 16px;
+            padding: 14px 18px;
+            border-radius: 8px;
+            font-size: 1.15rem;
+            font-weight: bold;
+        }
+
+        .result.success {
+            background: #eafaf1;
+            color: #1e8449;
+            border: 1px solid #a9dfbf;
+        }
+
+        .result.error {
+            background: #fdedec;
+            color: #c0392b;
+            border: 1px solid #f1948a;
+        }
+
+        canvas {
+            max-width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🎓 Dự đoán GPA học sinh</h1>
+
+        <!-- Form nhập liệu -->
+        <div class="card">
+            <h2>📝 Nhập thông tin học sinh</h2>
+            <form id="predictForm" action="/predict" method="post" novalidate>
+                {% csrf_token %}
+                <div class="form-grid">
+
+                    <!-- Age: số nguyên 10–25 -->
+                    <div class="form-group">
+                        <label for="Age">Tuổi (Age)</label>
+                        <input type="number" id="Age" name="Age" min="10" max="25" step="1" required
+                            value="{{ posted.Age|default:'' }}" placeholder="10 – 25">
+                        <small>Tuổi của học sinh (10 – 25)</small>
+                    </div>
+
+                    <!-- Gender: dropdown -->
+                    <div class="form-group">
+                        <label for="Gender">Giới tính (Gender)</label>
+                        <select id="Gender" name="Gender" required>
+                            <option value="" disabled {% if not posted.Gender %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.Gender == '0' %}selected{% endif %}>Nữ</option>
+                            <option value="1" {% if posted.Gender == '1' %}selected{% endif %}>Nam</option>
+                        </select>
+                        <small>Giới tính của học sinh</small>
+                    </div>
+
+                    <!-- Ethnicity -->
+                    <div class="form-group">
+                        <label for="Ethnicity">Dân tộc</label>
+                        <select id="Ethnicity" name="Ethnicity" required>
+                            <option value="" disabled {% if not posted.Ethnicity and posted.Ethnicity != '0' %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.Ethnicity == '0' %}selected{% endif %}>Người da trắng</option>
+                            <option value="1" {% if posted.Ethnicity == '1' %}selected{% endif %}>Người gốc Phi</option>
+                            <option value="2" {% if posted.Ethnicity == '2' %}selected{% endif %}>Người Châu Á</option>
+                            <option value="3" {% if posted.Ethnicity == '3' %}selected{% endif %}>Khác</option>
+                        </select>
+                        <small>Nhóm dân tộc của học sinh</small>
+                    </div>
+
+                    <!-- ParentalEducation -->
+                    <div class="form-group">
+                        <label for="ParentalEducation">Trình độ học vấn phụ huynh</label>
+                        <select id="ParentalEducation" name="ParentalEducation" required>
+                            <option value="" disabled {% if not posted.ParentalEducation and posted.ParentalEducation != '0' %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.ParentalEducation == '0' %}selected{% endif %}>Không</option>
+                            <option value="1" {% if posted.ParentalEducation == '1' %}selected{% endif %}>Trung học</option>
+                            <option value="2" {% if posted.ParentalEducation == '2' %}selected{% endif %}>Đại học (chưa hoàn thành)</option>
+                            <option value="3" {% if posted.ParentalEducation == '3' %}selected{% endif %}>Cử nhân</option>
+                            <option value="4" {% if posted.ParentalEducation == '4' %}selected{% endif %}>Cao học (Thạc sĩ, Tiến sĩ)</option>
+                        </select>
+                        <small>Trình độ học vấn cao nhất</small>
+                    </div>
+
+                    <!-- StudyTimeWeekly: số thực 0–50 -->
+                    <div class="form-group">
+                        <label for="StudyTimeWeekly">Giờ học / tuần</label>
+                        <input type="number" id="StudyTimeWeekly" name="StudyTimeWeekly" min="0" max="50" step="0.5" required value="{{ posted.StudyTimeWeekly|default:'' }}" placeholder="0 – 50">
+                        <small>Số giờ tự học mỗi tuần</small>
+                    </div>
+
+                    <!-- Absences: số nguyên 0–100 -->
+                    <div class="form-group">
+                        <label for="Absences">Ngày vắng (Absences)</label>
+                        <input type="number" id="Absences" name="Absences" min="0" max="100" step="1" required value="{{ posted.Absences|default:'' }}" placeholder="0 – 100">
+                        <small>Tổng số ngày nghỉ học</small>
+                    </div>
+
+                    <!-- Tutoring -->
+                    <div class="form-group">
+                        <label for="Tutoring">Học thêm</label>
+                        <select id="Tutoring" name="Tutoring" required>
+                            <option value="" disabled {% if not posted.Tutoring and posted.Tutoring != '0' %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.Tutoring == '0' %}selected{% endif %}>Không</option>
+                            <option value="1" {% if posted.Tutoring == '1' %}selected{% endif %}>Có</option>
+                        </select>
+                        <small>Học sinh có học thêm hay không</small>
+                    </div>
+
+                    <!-- ParentalSupport: dropdown 0–4 -->
+                    <div class="form-group">
+                        <label for="ParentalSupport">Hỗ trợ phụ huynh</label>
+                        <select id="ParentalSupport" name="ParentalSupport" required>
+                            <option value="" disabled {% if posted.ParentalSupport == '' or not posted.ParentalSupport %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.ParentalSupport == '0' %}selected{% endif %}>Không có</option>
+                            <option value="1" {% if posted.ParentalSupport == '1' %}selected{% endif %}>Thấp</option>
+                            <option value="2" {% if posted.ParentalSupport == '2' %}selected{% endif %}>Trung bình</option>
+                            <option value="3" {% if posted.ParentalSupport == '3' %}selected{% endif %}>Cao</option>
+                            <option value="4" {% if posted.ParentalSupport == '4' %}selected{% endif %}>Rất cao</option>
+                        </select>
+                        <small>Mức độ hỗ trợ từ phụ huynh</small>
+                    </div>
+
+                    <!-- Extracurricular: dropdown -->
+                    <div class="form-group">
+                        <label for="Extracurricular">Hoạt động ngoại khóa</label>
+                        <select id="Extracurricular" name="Extracurricular" required>
+                            <option value="" disabled {% if not posted.Extracurricular and posted.Extracurricular != '0' %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.Extracurricular == '0' %}selected{% endif %}>Không tham gia</option>
+                            <option value="1" {% if posted.Extracurricular == '1' %}selected{% endif %}>Có tham gia</option>
+                        </select>
+                        <small>Tham gia câu lạc bộ, tình nguyện…</small>
+                    </div>
+
+                    <!-- Sports: dropdown -->
+                    <div class="form-group">
+                        <label for="Sports">Thể thao (Sports)</label>
+                        <select id="Sports" name="Sports" required>
+                            <option value="" disabled {% if not posted.Sports and posted.Sports != '0' %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.Sports == '0' %}selected{% endif %}>Không tham gia</option>
+                            <option value="1" {% if posted.Sports == '1' %}selected{% endif %}>Có tham gia</option>
+                        </select>
+                        <small>Tham gia hoạt động thể thao</small>
+                    </div>
+
+                    <!-- Music: dropdown -->
+                    <div class="form-group">
+                        <label for="Music">Âm nhạc (Music)</label>
+                        <select id="Music" name="Music" required>
+                            <option value="" disabled {% if not posted.Music and posted.Music != '0' %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.Music == '0' %}selected{% endif %}>Không tham gia</option>
+                            <option value="1" {% if posted.Music == '1' %}selected{% endif %}>Có tham gia</option>
+                        </select>
+                        <small>Tham gia hoạt động âm nhạc</small>
+                    </div>
+
+                    <!-- Volunteering -->
+                    <div class="form-group">
+                        <label for="Volunteering">Tình nguyện (Volunteering)</label>
+                        <select id="Volunteering" name="Volunteering" required>
+                            <option value="" disabled {% if not posted.Volunteering and posted.Volunteering != '0' %}selected{% endif %}>-- Chọn --</option>
+                            <option value="0" {% if posted.Volunteering == '0' %}selected{% endif %}>Không tham gia</option>
+                            <option value="1" {% if posted.Volunteering == '1' %}selected{% endif %}>Có tham gia</option>
+                        </select>
+                        <small>Tham gia hoạt động tình nguyện</small>
+                    </div>
+
+                </div>
+
+                <button type="submit" id="submitBtn" disabled>🔍 Dự đoán GPA</button>
+                <div id="form-notice">⚠️ Vui lòng điền đầy đủ tất cả 8 trường trước khi dự đoán.</div>
+            </form>
+
+            {% if prediction %}
+            <div class="result success">{{ prediction }}</div>
+            {% endif %}
+            {% if error %}
+            <div class="result error">{{ error }}</div>
+            {% endif %}
+        </div>
+
+        <!-- Biểu đồ -->
+        <div class="card">
+            <h2>📊 GPA trung bình theo số giờ học mỗi tuần</h2>
+            <canvas id="gpaChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           Validation: bật/tắt nút Submit tuỳ theo trạng thái form
+           ========================================================= */
+        (function () {
+            const form = document.getElementById('predictForm');
+            const submitBtn = document.getElementById('submitBtn');
+            const notice = document.getElementById('form-notice');
+
+            // Lấy tất cả trường bắt buộc
+            const fields = Array.from(form.querySelectorAll('input[required], select[required]'));
+
+            /** Kiểm tra một trường có hợp lệ không */
+            function isFieldValid(el) {
+                const val = el.value.trim();
+                if (val === '' || val === null) return false;
+
+                if (el.tagName === 'SELECT') return val !== '';
+
+                if (el.type === 'number') {
+                    const num = Number(val);
+                    if (isNaN(num)) return false;
+                    if (el.min !== '' && num < Number(el.min)) return false;
+                    if (el.max !== '' && num > Number(el.max)) return false;
+                    return true;
+                }
+                return true;
+            }
+
+            /** Đếm số trường chưa hợp lệ và cập nhật UI */
+            function updateSubmitState() {
+                const invalidFields = fields.filter(f => !isFieldValid(f));
+                const allFilled = invalidFields.length === 0;
+
+                submitBtn.disabled = !allFilled;
+
+                if (allFilled) {
+                    notice.textContent = '';
+                } else {
+                    notice.textContent =
+                        `⚠️ Còn ${invalidFields.length} trường chưa hợp lệ. Vui lòng kiểm tra lại.`;
+                }
+            }
+
+            /** Đánh dấu đỏ trường sai khi người dùng rời khỏi nó */
+            fields.forEach(field => {
+                field.addEventListener('input', updateSubmitState);
+                field.addEventListener('change', updateSubmitState);
+
+                field.addEventListener('blur', () => {
+                    if (!isFieldValid(field)) {
+                        field.classList.add('invalid');
+                    } else {
+                        field.classList.remove('invalid');
+                    }
+                });
+
+                field.addEventListener('focus', () => field.classList.remove('invalid'));
+            });
+
+            /** Ngăn submit nếu form chưa hợp lệ (lớp bảo vệ thứ hai) */
+            form.addEventListener('submit', function (e) {
+                const invalidFields = fields.filter(f => !isFieldValid(f));
+                if (invalidFields.length > 0) {
+                    e.preventDefault();
+                    invalidFields.forEach(f => f.classList.add('invalid'));
+                    invalidFields[0].focus();
+                }
+            });
+
+            // Khởi tạo trạng thái lần đầu
+            updateSubmitState();
+        })();
+    </script>
+
+    <script>
+        /* =========================================================
+           Biểu đồ GPA vs. giờ học
+           ========================================================= */
+        const ctx = document.getElementById('gpaChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: {{ study| safe }},
+            datasets: [{
+                label: 'GPA trung bình',
+                data: {{ gpa| safe }},
+            borderColor: '#3498db',
+            backgroundColor: 'rgba(52,152,219,0.1)',
+            borderWidth: 2,
+            pointRadius: 4,
+            fill: true,
+            tension: 0.3,
+        }]
+    },
+            options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'top' },
+                tooltip: { callbacks: { label: ctx => ' GPA: ' + ctx.parsed.y.toFixed(2) } }
+            },
+            scales: {
+                x: { title: { display: true, text: 'Giờ học / tuần' } },
+                y: { title: { display: true, text: 'GPA' }, min: 0, max: 4 }
+            }
+        }
+});
+    </script>
+</body>
+
+</html>
