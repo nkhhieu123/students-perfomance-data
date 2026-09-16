@@ -1,8 +1,15 @@
+import os
+
 import pandas as pd
 import matplotlib.pyplot as plt
 
 # ===== LOAD DATA =====
-df = pd.read_csv("Students_performance_data.csv")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CSV_PATH = os.path.join(
+    BASE_DIR, "predictor", "data", "Students_performance_data.csv"
+)
+
+df = pd.read_csv(CSV_PATH)
 
 # ===== AUTO CLEAN =====
 df = df.dropna()

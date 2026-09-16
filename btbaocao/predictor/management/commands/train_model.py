@@ -56,35 +56,15 @@ class Command(BaseCommand):
 
     help = 'Train Random Forest model to predict GPA'
 
-    def handle(self, *args, **kwargs):
+    def add_arguments(self, parser):
 
-        # =========================
-        # LOAD DATA
-        # =========================
-
-        qs = Student.objects.all()
-
-        if not qs.exists():
-            raise CommandError(
-                'No students found. Run: python manage.py import_csv <file>'
-            )
-
-        rows = list(qs.values(*FEATURES, 'gpa'))
-        df = pd.DataFrame(rows)
-
-        X_raw = np.array(
-            [[r[f] for f in FEATURES] for r in rows],
-            dtype=float
+        parser.add_argument(
+            '--plots',
+            action='store_true',
+            help='Hiển thị biểu đồ phân tích dữ liệu trước khi train'
         )
 
-        y = np.array(
-            [r['gpa'] for r in rows],
-            dtype=float
-        )
-
-        self.stdout.write(
-            f'Loaded {len(y)} students with {X_raw.shape[1]} features\n'
-        )
+    def show_plots(self, df):
 
         # =========================
         # VISUALIZATION
@@ -222,6 +202,41 @@ class Command(BaseCommand):
         plt.tight_layout()
 
         plt.show()
+
+    def handle(self, *args, **kwargs):
+
+        show_plots = kwargs.get('plots', False)
+
+        # =========================
+        # LOAD DATA
+        # =========================
+
+        qs = Student.objects.all()
+
+        if not qs.exists():
+            raise CommandError(
+                'No students found. Run: python manage.py import_csv <file>'
+            )
+
+        rows = list(qs.values(*FEATURES, 'gpa'))
+        df = pd.DataFrame(rows)
+
+        X_raw = np.array(
+            [[r[f] for f in FEATURES] for r in rows],
+            dtype=float
+        )
+
+        y = np.array(
+            [r['gpa'] for r in rows],
+            dtype=float
+        )
+
+        self.stdout.write(
+            f'Loaded {len(y)} students with {X_raw.shape[1]} features\n'
+        )
+
+        if show_plots:
+            self.show_plots(df)
 
         # =========================
         # FEATURE SCALING
